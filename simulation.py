@@ -56,6 +56,8 @@ def run_satellite_simulation(vx0, vy0, x0, y0, h, duration):
         
     return np.array(t_list), np.array(traj_x), np.array(traj_y), np.array(vx_list), np.array(vy_list)
 
+
+
 duration_24h = 24 * 3600.0
 h_default = 10.0
 x_init = 6.871e6
@@ -74,6 +76,26 @@ U = -mu * m_sat / r
 E = K + U
 L_z = m_sat * (x * vy - y * vx)
 
+r_min = np.min(r)
+r_max = np.max(r)
+eccentricity = (r_max - r_min) / (r_max + r_min)
+v_min = np.min(v)
+v_max = np.max(v)
+
+i = np.where((y[:-1] < 0) & (y[1:] >= 0))[0]
+t_cross = t[i] - y[i] * (t[i+1] - t[i]) / (y[i+1] - y[i])
+T_num = np.mean(np.diff(np.concatenate(([0.0], t_cross))))
+a = -mu * m_sat / (2 * E[0])
+T_kepler = 2 * np.pi * np.sqrt(a**3 / mu)
+
+print("===  ORBITAL CHARACTERISTICS (v_y = 8000 m/s) ===")
+print(f"Perigee distance (r_min): {r_min / 1e3:.3f} km")
+print(f"Apogee distance (r_max):  {r_max / 1e3:.3f} km")
+print(f"Period (numerical):       {T_num:.2f} s")
+print(f"Period (Kepler):          {T_kepler:.2f} s")
+print(f"Minimum speed:            {v_min:.3f} m/s")
+print(f"Maximum speed:            {v_max:.3f} m/s")
+print(f"Orbital Eccentricity (e): {eccentricity:.5f}\n")
 
 def f(Y):
     x, y, vx, vy = Y
@@ -83,7 +105,7 @@ def f(Y):
 # 1. Solve the orbit first (RK4), here for about 3 orbits
 Y = np.array([6.871e6, 0.0, 0.0, 8000.0])
 states = [Y]
-for _ in range(int(20000 / h)):
+for _ in range(int(86400 / h)):
     k1 = f(Y)
     k2 = f(Y + h*k1/2)
     k3 = f(Y + h*k2/2)
@@ -117,12 +139,15 @@ ax[1].legend(['Kinetic Energy', 'Potential Energy', 'Total Energy'])
 ax[1].set_xlabel('Time (h)')
 ax[1].set_title('Energy Evolution')
 ax[1].grid(True)
+marker1 = ax[1].axvline(0, color='k', lw=1)         # shows current time
 
 ax[2].plot(t/3600, L_z, 'b-') # Plot angular momentum
 ax[2].legend(['Angular momentum'])
 ax[2].set_xlabel('Time(h)')
 ax[2].set_title('Angular Momentum Evolution')
 ax[2].grid(True)
+marker2 = ax[2].axvline(0, color='k', lw=1)         # shows current time
+
 
 trail, = ax[0].plot([], [], 'b--', lw=1)
 sat,   = ax[0].plot([], [], 'ro', ms=8)
@@ -130,17 +155,19 @@ info = ax[0].text(0.02, 0.97, '', transform=ax[0].transAxes, va='top')
 
 
 # 3. Update the picture for each frame
-skip = 5   #steps per frame
+skip = 20   #steps per frame
 
 def update(i):
     trail.set_data(x[:i+1], y[:i+1])
     sat.set_data([x[i]], [y[i]])
     alt = np.hypot(x[i], y[i]) - R_E/1e3
+    marker1.set_xdata([t[i]/3600])
+    marker2.set_xdata([t[i]/3600])
     info.set_text(f't = {i*h/3600:.2f} h\naltitude = {alt:.0f} km\nspeed = {v[i]:.2f} km/s')
-    return trail, sat, info
+    return trail, sat, info, marker1, marker2
 
 ani = FuncAnimation(fig, update, frames=range(0, len(x), skip), interval=20, blit=True)
-ani.save('orbit.gif', writer='pillow', fps=30)
+ani.save('orbit1.gif', writer='pillow', fps=30)
 
 plt.tight_layout()
 plt.grid(True)

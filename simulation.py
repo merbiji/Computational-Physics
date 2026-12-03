@@ -172,4 +172,3 @@ ani.save('orbit1.gif', writer='pillow', fps=30)
 plt.tight_layout()
 plt.grid(True)
 plt.show()
-
